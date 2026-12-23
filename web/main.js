@@ -3,6 +3,7 @@ import { Globe, tilesFor } from "./globe.js";
 import { exportVideo, sizeOf } from "./export.js";
 import { dayText, isDay, shiftDay, today } from "./days.js";
 import { coords, loadCities, merge, nearest, searchLocal, searchWorld } from "./places.js";
+import { create, keyIn, linkFor, load, send, sendLast, turnOff } from "./online.js";
 import { allTrips, dropTrip, fromLink, saveTrip, toLink } from "./store.js";
 import { clamp, kmBetween, norm, vec } from "./geo.js";
 
@@ -117,21 +118,108 @@ function changed({ list = true, keep = true } = {}) {
   if (list) renderStops();
   refresh(keep);
   if (sample) return;
+  if (trip.key) { trip.dirty = true; edits++; soon(trip); }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 400);
 }
-async function save() { if (sample || !trip.stops.length) return; trip.at = Date.now(); try { await saveTrip(trip); } catch { toast("Couldn't save. This browser's storage may be full or blocked."); } }
-addEventListener("pagehide", save);
+async function save() { if (sample || (!trip.stops.length && !trip.key)) return; trip.at = Date.now(); try { await saveTrip(trip); } catch { toast("Couldn't save. This browser's storage may be full or blocked."); } }
+addEventListener("pagehide", () => { save(); if (trip.key && trip.dirty && !clash) sendLast(trip); });
 function mine() { // first edit turns the example into the visitor's own trip
   if (sample) { sample = false; $("#sample").classList.add("hidden"); }
 }
 function openTrip(x, isSample = false) {
-  stop(); trip = { ...x, opts: { ...DEFAULTS, ...x.opts } }; sample = isSample;
+  if (trip !== x && trip.key && trip.dirty && !clash) push(trip); // don't leave the last one half saved
+  stop(); trip = { ...x, opts: { ...DEFAULTS, ...x.opts } }; sample = isSample; clash = false;
+  history.replaceState(null, "", trip.key ? linkFor(trip.key) : "/"); status();
   if (!STYLES[trip.opts.style]) trip.opts.style = "satellite";
   $("#sample").classList.toggle("hidden", !isSample);
-  nextBy = (trip.stops.length > 1 && trip.stops.at(-1).mode) || (isSample ? "plane" : nextBy);
+  nextBy = (!isSample && trip.stops.length > 1 && trip.stops.at(-1).mode) || "plane";
   renderOptions(); renderStops(); refresh(false); paint();
 }
+
+// -------------------------------------------------------------- online ----
+let edits = 0, pushTimer, sending = null, clash = false, trouble = "";
+const isOpen = (x) => x.id === trip.id;
+function status() {
+  $("#online").classList.toggle("hidden", !trip.key);
+  $("#online").textContent = clash ? "Waiting for you to choose a version" : trouble || (trip.dirty || sending ? "Saving…" : "Saved to your private link");
+}
+function soon(x, ms = 1200) { clearTimeout(pushTimer); pushTimer = setTimeout(() => push(x), ms); status(); }
+function push(x) { // one save at a time, and another afterwards if there were more changes
+  if (sending) return (sending = sending.then(() => pushNow(x)));
+  sending = pushNow(x); const me = sending; me.finally(() => { if (sending === me) sending = null; status(); }); status();
+  return sending;
+}
+async function pushNow(x) {
+  if (isOpen(x)) x = trip;
+  if (!x.key || !x.dirty || (isOpen(x) && clash)) return;
+  const at = edits;
+  try {
+    const left = await send(x);
+    if (edits === at || !isOpen(x)) x.dirty = false;
+    trouble = left ? "Saved, but some photos didn't fit. They're still on this device." : "";
+    await saveTrip(x).catch(() => {});
+    if (x.dirty) soon(x);
+  } catch (e) {
+    if (e.status === 409 && isOpen(x)) { clash = e.d.rev; $("#clash").showModal(); }
+    else if (e.status === 404) { delete x.key; delete x.rev; x.dirty = false; await saveTrip(x).catch(() => {}); if (isOpen(x)) { history.replaceState(null, "", "/"); toast("This trip's private link was turned off. It's still on this device."); } }
+    else if (e.status === 413 || e.status === 507) trouble = e.status === 413 ? "This trip is too big to save online. It's still on this device." : "Online storage is full. Your trip is still on this device.";
+    else { trouble = "Not saved online yet. Trying again…"; setTimeout(() => { if (x.dirty) push(x); }, 8000); }
+  }
+}
+addEventListener("online", () => trip.dirty && push(trip));
+// Shows what's online now, unless there are changes here that still need to go up.
+async function catchUp() {
+  const x = trip; if (!x.key || x.dirty || sending || exporting || drag) return;
+  try {
+    const now = await load(x.key, x, x.rev);
+    if (!now || trip !== x || x.dirty || exporting || drag) return;
+    const y = { ...x, stops: now.stops.map((s) => ({ ...s, id: uid() })), opts: now.opts, rev: now.rev }, keep = t;
+    openTrip(y); t = Math.min(keep, film.T?.total || 0); dirty = true; await saveTrip(trip);
+  } catch (e) { if (e.status === 404 && trip === x) { x.dirty = true; push(x); } } // push tidies up a link that was turned off
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
+$("#clash").oncancel = (e) => e.preventDefault();
+$("#clashNew").onclick = () => { $("#clash").close(); clash = false; trip.dirty = false; trip.rev = 0; catchUp(); };
+$("#clashMine").onclick = () => { trip.rev = clash; clash = false; $("#clash").close(); push(trip); };
+async function openKey(key) { // a private link was opened
+  let mine; try { mine = (await allTrips()).find((x) => x.key === key); } catch {}
+  if (mine) { openTrip(mine); mine.dirty ? push(trip) : catchUp(); return true; }
+  try {
+    const now = await load(key);
+    openTrip({ ...newTrip(now.stops, now.opts), key, rev: now.rev, dirty: false }); save(); return true;
+  } catch (e) { toast(e.status === 404 ? "That link doesn't open a trip. Check it was copied in full." : "Couldn't reach your trip. Check your connection and reload."); return e.status ? false : "wait"; }
+}
+addEventListener("hashchange", async () => {
+  const key = keyIn(location.hash), copy = fromLink(location.hash);
+  if (!key && !copy) return;
+  await save();
+  if (copy) { openTrip(newTrip(copy.stops, copy.opts)); save(); } else if (key !== trip.key) { if (!(await openKey(key))) history.replaceState(null, "", trip.key ? linkFor(trip.key) : "/"); }
+});
+const copyText = async (text, said) => { try { await navigator.clipboard.writeText(text); toast(said); } catch { prompt("Copy this link:", text); } };
+function linkBox() {
+  $("#linkNew").classList.toggle("hidden", !!trip.key); $("#linkHave").classList.toggle("hidden", !trip.key);
+  $("#linkOut").value = trip.key ? linkFor(trip.key) : "";
+}
+$("#linkBtn").onclick = () => { linkBox(); $("#linkBox").showModal(); };
+$("#linkMake").onclick = async () => {
+  const b = $("#linkMake"), x = trip, at = edits; b.disabled = true; b.textContent = "Saving…";
+  try {
+    mine(); const left = await create(x); trouble = left ? "Saved, but some photos didn't fit. They're still on this device." : "";
+    if (edits !== at) x.dirty = true;
+    await save(); history.replaceState(null, "", linkFor(x.key)); linkBox(); status(); if (x.dirty) soon(x);
+  } catch (e) { toast(e.status === 429 ? "Too many new links from here. Try again in an hour." : e.status === 507 ? "Online storage is full, so a link can't be made right now." : "Couldn't make the link. Check your connection and try again."); }
+  b.disabled = false; b.textContent = "Create private link";
+};
+$("#linkOut").onfocus = () => $("#linkOut").select();
+$("#linkCopy").onclick = () => copyText(linkFor(trip.key), "Private link copied");
+$("#copyBtn").onclick = () => copyText(toLink(trip), trip.stops.some((s) => s.photo) ? "Link to share copied (without photos)" : "Link to share copied");
+$("#linkOff").onclick = async () => {
+  if (!confirm("Turn off this private link? It will stop working for everyone, for good. The trip stays on this device.")) return;
+  clearTimeout(pushTimer); await sending;
+  try { await turnOff(trip); } catch { return toast("Couldn't turn it off. Check your connection and try again."); }
+  delete trip.key; delete trip.rev; trip.dirty = false; trouble = ""; await save(); history.replaceState(null, "", "/"); linkBox(); status(); toast("Private link turned off");
+};
 
 // --------------------------------------------------------------- route ----
 const MODE_NAMES = { plane: "Plane", train: "Train", car: "Car", bus: "Bus", boat: "Boat", walk: "Walk" };
@@ -184,7 +272,7 @@ function renderStops() {
   }));
   const n = trip.stops.length, a = trip.stops[0], z = trip.stops[n - 1];
   $("#again").disabled = n < 2 || (a.lat === z.lat && a.lon === z.lon);
-  $("#linkBtn").disabled = !n;
+  $("#linkBtn").disabled = !n && !trip.key;
   renderBy();
 }
 // The picker starts at the previous leg's day, so an old trip doesn't mean scrolling back through months each time
@@ -242,7 +330,6 @@ function add(p) {
 }
 $("#startOwn").onclick = () => { openTrip(newTrip([], trip.opts)); $("#q").focus(); };
 $("#again").onclick = () => { const { name, cc, lat, lon } = trip.stops[0]; mine(); trip.stops.push({ id: uid(), name, cc, lat, lon, mode: nextBy }); changed(); };
-$("#linkBtn").onclick = async () => { const url = toLink(trip); try { await navigator.clipboard.writeText(url); toast(trip.stops.some((s) => s.photo) ? "Link copied (photos aren't included)" : "Link copied"); } catch { prompt("Copy this link:", url); } };
 
 // search
 let hits = [], sel = 0, asked = 0, ask, qTimer;
@@ -331,10 +418,10 @@ async function renderTrips() {
   let list = []; try { list = await allTrips(); } catch {}
   $("#tripList").replaceChildren(...list.map((x) => {
     const names = [...new Set(x.stops.map((s) => s.name))], title = x.opts.title || names.slice(0, 3).join(", ") + (names.length > 3 ? "…" : "");
-    const go = el("button", { className: "go" + (x.id === trip.id ? " now" : "") }, title, el("small", { textContent: `${x.stops.length} stop${x.stops.length === 1 ? "" : "s"}, ${new Date(x.at).toLocaleDateString()}` }));
+    const go = el("button", { className: "go" + (x.id === trip.id ? " now" : "") }, title, el("small", { textContent: `${x.stops.length} stop${x.stops.length === 1 ? "" : "s"}, ${new Date(x.at).toLocaleDateString()}${x.key ? ", private link" : ""}` }));
     go.onclick = () => { $("#trips").close(); openTrip(x); };
-    const del = el("button", { className: "btn quiet", textContent: "Delete" });
-    del.onclick = async () => { if (!confirm(`Delete "${title}"?`)) return; await dropTrip(x.id); if (x.id === trip.id) { clearTimeout(saveTimer); openTrip(newTrip()); } renderTrips(); };
+    const del = el("button", { className: "btn quiet", textContent: x.key ? "Remove" : "Delete" });
+    del.onclick = async () => { if (!confirm(x.key ? `Remove "${title}" from this device? Its private link will still open it, so copy that first if you want it back.` : `Delete "${title}"?`)) return; await dropTrip(x.id); if (x.id === trip.id) { clearTimeout(saveTimer); await sending; if (trip.key && trip.dirty) await push(trip); await dropTrip(x.id); trip.dirty = false; openTrip(newTrip()); } renderTrips(); };
     return el("li", {}, go, del);
   }));
   if (!list.length) $("#tripList").append(el("li", { className: "fine", textContent: "No saved trips yet." }));
@@ -392,8 +479,11 @@ $("#done").onclose = () => $("#result").pause();
   window.__film = film;
   const shared = fromLink(location.hash);
   let saved = []; try { saved = await allTrips(); } catch {}
-  if (shared) { history.replaceState(null, "", "/"); const x = newTrip(shared.stops, shared.opts); openTrip(x); save(); }
-  else if (saved[0]) openTrip(saved[0]);
+  const key = keyIn(location.hash), found = key && (await openKey(key));
+  if (found === true) {}
+  else if (found === "wait") { openTrip(newTrip()); history.replaceState(null, "", linkFor(key)); } // reloading tries again
+  else if (shared) { const x = newTrip(shared.stops, shared.opts); openTrip(x); save(); }
+  else if (saved[0]) { openTrip(saved[0]); trip.dirty ? push(trip) : catchUp(); }
   else openTrip(trip, true);
   if (!globe.gl) { STYLES.satellite && (trip.opts.style = "midnight"); renderOptions(); refresh(); toast("This browser can't show the satellite map, so a drawn one is used"); }
   document.fonts.load('600 20px "Instrument Sans Variable"').then(() => { film.finale = null; dirty = true; });

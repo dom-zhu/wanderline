@@ -7,3 +7,16 @@ workers_dev = true
 type = "Data"
 globs = ["**/*.gz"]
 fallthrough = true
+
+# each saved trip, and the running total across them
+[[durable_objects.bindings]]
+name = "TRIP"
+class_name = "Trip"
+
+[[durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Trip", "Meter"]

@@ -33,9 +33,9 @@ export function searchLocal(q, max = 8) {
   const names = new Intl.DisplayNames(["en"], { type: "region" }), hits = [];
   for (const c of cities) {
     const i = c.key.indexOf(k);
-    let fit = i < 0 || (i && c.key[i - 1] !== " ") ? null : c.key === k ? 3.2 : i ? -2 : 0, called = c.name;
+    let fit = i < 0 || (i && c.key[i - 1] !== " ") ? null : c.key === k ? 1.6 : i ? -2 : 0, called = c.name;
     if (!(fit > 0) && c.akey.includes("|" + k)) { // known by another name
-      const whole = c.akey.includes("|" + k + "|"), f = whole ? 2.6 : -0.6;
+      const whole = c.akey.includes("|" + k + "|"), f = whole ? 1.4 : -0.6;
       if (fit === null || f > fit) { fit = f; const a = c.alt.find((x) => (whole ? plain(x) === k : plain(x).startsWith(k))); if (a && /^[A-Z][^|]{3,}$/.test(a) && a !== a.toUpperCase()) called = a; }
     }
     if (fit === null) continue;

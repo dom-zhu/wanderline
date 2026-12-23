@@ -48,8 +48,9 @@
       <div class="more">
         <button id="again" class="btn">Return to start</button>
         <button id="listBtn" class="btn">Paste a list</button>
-        <button id="linkBtn" class="btn">Copy trip link</button>
+        <button id="linkBtn" class="btn">Trip link</button>
       </div>
+      <p id="online" class="fine hidden" role="status"></p>
     </div>
 
     <div id="p-look" role="tabpanel" aria-labelledby="t-look" class="hidden">
@@ -77,7 +78,13 @@
 <dialog id="done"><h2>Your video is ready</h2><video id="result" controls playsinline loop muted></video><p id="doneText" class="fine"></p><button id="share" class="btn hot wide">Save or share</button><a id="download" class="btn wide">Download</a><button class="btn quiet wide" data-close>Close</button></dialog>
 <dialog id="list"><h2>Paste a list of places</h2><p class="fine">One per line, in order. Add a country if a name is common: "Dali, China".</p><textarea id="listText" rows="8" aria-label="Places, one per line"></textarea><p id="listMsg" class="fine warn"></p><button id="listGo" class="btn hot wide">Add these places</button><button class="btn quiet wide" data-close>Cancel</button></dialog>
 <dialog id="dayBox"><h2>When was this leg?</h2><p id="dayLeg" class="fine"></p><div class="dayrow"><button id="dayLess" class="btn" aria-label="One day earlier">−</button><input id="dayIn" type="date" aria-label="Day of this leg"><button id="dayPlus" class="btn" aria-label="One day later">+</button></div><button id="daySet" class="btn hot wide">Set day</button><button id="dayClear" class="btn wide">Remove day</button><button class="btn quiet wide" data-close>Cancel</button></dialog>
-<dialog id="trips"><h2>My trips</h2><ul id="tripList"></ul><p class="fine">Saved in this browser only. Use a trip link to move one to another device.</p><button id="newTrip" class="btn hot wide">New trip</button><button class="btn quiet wide" data-close>Close</button></dialog>
+<dialog id="linkBox">
+  <div id="linkNew"><h2>Save this trip online</h2><p class="fine">Get a private link that opens this trip on any device, with its photos, and keeps saving your changes. Anyone with the link can see and change the trip, so treat it like a password.</p><button id="linkMake" class="btn hot wide">Create private link</button></div>
+  <div id="linkHave"><h2>Your private link</h2><input id="linkOut" type="text" readonly aria-label="Private link"><p class="fine">Keep this somewhere safe. It's the only way back to this trip from another device, and a lost link can't be recovered. Anyone who has it can change the trip.</p><button id="linkCopy" class="btn hot wide">Copy private link</button><button id="linkOff" class="btn quiet wide">Turn off this link</button></div>
+  <div class="apart"><h3>Share it with someone</h3><p class="fine">They get their own copy, without photos, and can't change yours.</p><button id="copyBtn" class="btn wide">Copy a link to share</button></div>
+  <button class="btn quiet wide" data-close>Close</button></dialog>
+<dialog id="clash"><h2>This trip was changed somewhere else</h2><p class="fine">Someone with the link, or you on another device, saved a different version. Which one do you want to keep?</p><button id="clashNew" class="btn hot wide">Use the other version</button><button id="clashMine" class="btn wide">Keep what's on this screen</button></dialog>
+<dialog id="trips"><h2>My trips</h2><ul id="tripList"></ul><p class="fine">Kept in this browser. Give a trip a private link to open it anywhere.</p><button id="newTrip" class="btn hot wide">New trip</button><button class="btn quiet wide" data-close>Close</button></dialog>
 <div id="toast" role="status"></div>
 <!--ASSETS-->
 </body>
