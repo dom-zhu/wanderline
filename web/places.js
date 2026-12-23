@@ -27,8 +27,14 @@ export function nearest(lat, lon) {
   for (const c of cities || []) { if (c.kind || Math.abs(c.lat - lat) > 6) continue; const k = kmBetween(v, vec(c.lon, c.lat)); if (k < d) { d = k; best = c; } }
   return best && { ...best, km: d };
 }
+function near(a, b, room) { // letters to change to get from a to b, or more than `room`
+  if (Math.abs(a.length - b.length) > room || a[0] !== b[0]) return room + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const next = [i]; let low = i; for (let j = 1; j <= b.length; j++) low = Math.min(low, (next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])))); if (low > room) return room + 1; row = next; }
+  return row[b.length];
+}
 export function searchLocal(q, max = 8) {
-  const [first, ...rest] = q.split(","), k = plain(first), hint = plain(rest.join(" "));
+  const [first, ...rest] = q.split(","), k = plain(first).replace(/^m[tr] /, "mount "), hint = plain(rest.join(" "));
   if (!cities || !k) return [];
   const names = new Intl.DisplayNames(["en"], { type: "region" }), hits = [];
   for (const c of cities) {
@@ -39,9 +45,17 @@ export function searchLocal(q, max = 8) {
       if (fit === null || f > fit) { fit = f; const a = c.alt.find((x) => (whole ? plain(x) === k : plain(x).startsWith(k))); if (a && /^[A-Z][^|]{3,}$/.test(a) && a !== a.toUpperCase()) called = a; }
     }
     if (fit === null) continue;
-    let s = Math.log10(c.pop + 10) + fit;
+    let s = Math.log10(c.pop + 10) + fit - (c.kind === "region" ? 0.5 : 0);
     if (hint) { if (plain(names.of(c.cc)).startsWith(hint) || c.cc.toLowerCase() === hint || plain(c.area || "").startsWith(hint)) s += 9; else s -= 4; }
     hits.push([s, called === c.name ? c : { ...c, name: called }]);
+  }
+  if (!hits.length && k.length > 4) { // "Shangrila", "Noto Islands": spacing, or a letter or so out
+    const flat = (x) => x.replace(/ /g, ""), q1 = flat(k), room = q1.length > 7 ? 2 : 1;
+    for (const c of cities) {
+      let d = near(q1, flat(c.key), room), called = c;
+      if (d && c.alt) for (const a of c.alt) { const e = near(q1, flat(plain(a)), room); if (e < d) { d = e; called = /^[A-Z][^|]{3,}$/.test(a) ? { ...c, name: a } : c; } }
+      if (d <= room) hits.push([Math.log10(c.pop + 10) - d * 2.5 + (hint && (plain(names.of(c.cc)).startsWith(hint) || plain(c.area || "").startsWith(hint)) ? 9 : 0), called]);
+    }
   }
   return hits.sort((a, b) => b[0] - a[0]).slice(0, max).map(([, c]) => c);
 }
