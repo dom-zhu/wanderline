@@ -2,6 +2,7 @@
 // and the exporter alike. Sizes are in units of 1/540 of the short side.
 import { R_KM, clamp, dot, lerp, limb, lonLat, makeView, project, smooth, step, vec, angle } from "./geo.js";
 import { arcPoint, buildTimeline, travel } from "./timeline.js";
+import { dayText } from "./days.js";
 import { vehicle } from "./vehicles.js";
 
 export const PALETTES = {
@@ -74,6 +75,7 @@ export class Film {
     if (o.labels !== false) this.labels(ctx, V, u, t, cols);
     if (o.distance !== false) this.distance(ctx, V, u, t);
     if (o.photos !== false) this.photo(ctx, V, u, t);
+    this.days(ctx, W, H, u, t);
     if (o.countries !== false) this.country(ctx, W, H, u, t);
     this.ending(ctx, W, H, u, t);
     ctx.restore();
@@ -181,7 +183,7 @@ export class Film {
     const a = project(V, arcPoint(l, Math.max(0, p - 0.004))), b = project(V, arcPoint(l, Math.min(1, p + 0.004)));
     const turn = Math.atan2(b[0] - a[0], a[1] - b[1]);
     const air = l.mode === "plane", im = vehicle(l.mode);
-    const size = (air ? lerp(28, 74, smooth(h * 1.4)) : lerp(26, 42, smooth(h * 2))) * u;
+    const size = (air ? lerp(28, 74, smooth(h * 1.4)) : lerp(34, 60, smooth(h * 2))) * u;
     const fade = Math.min(step(0, 0.04, p), 1 - step(0.965, 1, p));
     const put = (dx, dy, alpha, src) => { ctx.save(); ctx.globalAlpha = alpha * fade; ctx.translate(x + dx, y + dy); ctx.rotate(turn); ctx.drawImage(src, -size / 2, -size / 2, size, size); ctx.restore(); };
     const drop = (air ? 3 + 13 * h : 2) * u;
@@ -267,6 +269,24 @@ export class Film {
       ctx.font = `600 ${15 * u}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = this.ink;
       ctx.shadowColor = this.glow(0.9); ctx.shadowBlur = 6 * u;
       ctx.fillText(`+${this.km(l.km)} ${this.opts.units === "mi" ? "mi" : "km"}`, x, y + (34 - 8 * step(-0.15, 0.3, d)) * u);
+      ctx.restore();
+    }
+  }
+  days(ctx, W, H, u, t) {
+    const { T, opts: o } = this, runs = [];
+    for (const l of T.legs) { // neighbours on the same day share one label
+      const text = dayText(T.pts, T.pts[l.i], o.days), end = T.legs[l.i]?.t0 ?? T.outro.t0 + 0.5, r = runs.at(-1);
+      if (text && r && r.text === text && r.t1 === l.t0) r.t1 = end; else if (text) runs.push({ text, t0: l.t0, t1: end });
+    }
+    for (const { text, t0, t1 } of runs) {
+      const a = Math.min(step(t0, t0 + 0.22, t), 1 - step(t1 - 0.18, t1, t));
+      if (a <= 0) continue;
+      const f = 21 * u, h = 38 * u, y = H * (H > W * 1.3 ? 0.11 : 0.075);
+      ctx.save();
+      ctx.globalAlpha = a; ctx.font = `650 ${f}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const w = ctx.measureText(text).width + 32 * u;
+      ctx.fillStyle = this.paper ? "rgba(255,251,240,.88)" : "rgba(10,15,19,.66)"; ctx.beginPath(); ctx.roundRect((W - w) / 2, y - h / 2, w, h, h / 2); ctx.fill();
+      ctx.fillStyle = this.ink; ctx.fillText(text, W / 2, y + f * 0.05);
       ctx.restore();
     }
   }

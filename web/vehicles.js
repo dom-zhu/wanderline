@@ -34,6 +34,16 @@ const draw = {
     c.fillStyle = "#ff9d68"; c.beginPath(); c.roundRect(-23, -12, 46, 40, 8); c.fill();
     c.fillStyle = "#fff6d8"; c.beginPath(); c.roundRect(-27, -75, 13, 7, 3); c.roundRect(14, -75, 13, 7, 3); c.fill();
   },
+  bus(c) {
+    c.fillStyle = "#1c242d"; for (const [x, y] of [[-32, -62], [23, -62], [-32, 44], [23, 44]]) { c.beginPath(); c.roundRect(x, y, 9, 24, 3); c.fill(); }
+    c.fillStyle = "#2b3947"; for (const x of [-37, 29]) { c.beginPath(); c.roundRect(x, -92, 8, 13, 3); c.fill(); }
+    const g = c.createLinearGradient(-29, 0, 29, 0); g.addColorStop(0, "#e8a312"); g.addColorStop(0.5, "#ffd257"); g.addColorStop(1, "#e8a312");
+    c.fillStyle = g; c.beginPath(); c.roundRect(-29, -98, 58, 196, [13, 13, 8, 8]); c.fill();
+    c.fillStyle = "#24313d"; c.beginPath(); c.roundRect(-24, -93, 48, 15, [9, 9, 4, 4]); c.fill();
+    c.fillStyle = "#fff3cf"; c.beginPath(); c.roundRect(-21, -68, 42, 152, 7); c.fill();
+    c.fillStyle = "#c9d2db"; for (const y of [-46, 36]) { c.beginPath(); c.roundRect(-13, y, 26, 28, 5); c.fill(); }
+    c.fillStyle = "#e8a312"; c.fillRect(-13, -4, 26, 4); c.fillRect(-13, 8, 26, 4);
+  },
   boat(c) {
     c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.moveTo(-26, 70); c.lineTo(-40, 122); c.lineTo(40, 122); c.lineTo(26, 70); c.fill();
     c.fillStyle = "#fff"; c.beginPath(); c.moveTo(0, -98); c.bezierCurveTo(34, -52, 36, 10, 30, 82); c.lineTo(-30, 82); c.bezierCurveTo(-36, 10, -34, -52, 0, -98); c.fill();

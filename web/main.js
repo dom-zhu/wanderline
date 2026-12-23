@@ -1,6 +1,7 @@
 import { Film, PALETTES, STYLES, countryName, needsTiles } from "./film.js";
 import { Globe, tilesFor } from "./globe.js";
 import { exportVideo, sizeOf } from "./export.js";
+import { dayText, isDay, shiftDay, today } from "./days.js";
 import { coords, loadCities, merge, nearest, searchLocal, searchWorld } from "./places.js";
 import { allTrips, dropTrip, fromLink, saveTrip, toLink } from "./store.js";
 import { clamp, kmBetween, norm, vec } from "./geo.js";
@@ -13,7 +14,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 let toastTimer;
 const toast = (t) => { $("#toast").textContent = t; $("#toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("on"), 2600); };
 
-const DEFAULTS = { title: "", style: "satellite", colors: "confetti", speed: "normal", units: "km", shape: "square", size: 1080, fps: 30, labels: true, countries: true, distance: true, photos: true, stats: true };
+const DEFAULTS = { title: "", style: "satellite", colors: "confetti", speed: "normal", units: "km", days: "date", shape: "square", size: 1080, fps: 30, labels: true, countries: true, distance: true, photos: true, stats: true };
 const S = (name, cc, lat, lon, mode = "plane") => ({ name, cc, lat, lon, mode });
 const SAMPLE = [S("Lisbon", "PT", 38.72, -9.14), S("Marrakesh", "MA", 31.63, -8.0), S("Rome", "IT", 41.89, 12.48), S("Florence", "IT", 43.77, 11.25, "train"), S("Istanbul", "TR", 41.01, 28.95), S("Tbilisi", "GE", 41.69, 44.83), S("Kathmandu", "NP", 27.7, 85.32), S("Bangkok", "TH", 13.75, 100.5), S("Ko Samui", "TH", 9.51, 100.01, "boat")];
 const newTrip = (stops = [], opts = {}) => ({ id: uid(), at: Date.now(), stops: stops.map((s) => ({ ...s, id: uid() })), opts: { ...DEFAULTS, ...opts } });
@@ -128,11 +129,29 @@ function openTrip(x, isSample = false) {
   stop(); trip = { ...x, opts: { ...DEFAULTS, ...x.opts } }; sample = isSample;
   if (!STYLES[trip.opts.style]) trip.opts.style = "satellite";
   $("#sample").classList.toggle("hidden", !isSample);
+  nextBy = (trip.stops.length > 1 && trip.stops.at(-1).mode) || (isSample ? "plane" : nextBy);
   renderOptions(); renderStops(); refresh(false); paint();
 }
 
 // --------------------------------------------------------------- route ----
-const MODE_NAMES = { plane: "Plane", train: "Train", car: "Car", boat: "Boat", walk: "Walk" };
+const MODE_NAMES = { plane: "Plane", train: "Train", car: "Car", bus: "Bus", boat: "Boat", walk: "Walk" };
+const MODE_ICONS = {
+  plane: "M12 3c1 0 1.6 1.2 1.6 2.6V10l7.4 4.6v1.9l-7.4-2.3v4l2.2 1.6V21L12 20l-3.8 1v-1.2l2.2-1.6v-4L3 16.500v-1.900L10.400 10V5.600C10.400 4.200 11 3 12 3z",
+  train: "M7 3.500h10a2 2 0 0 1 2 2V15a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 15V5.500a2 2 0 0 1 2-2zM5 11h14M12 3.500V11M8.500 14.300h.01M15.500 14.300h.01M8.500 17.500 6.500 21M15.500 17.500l2 3.500",
+  car: "M3.500 17v-4.500l2-1L7.300 7a1.500 1.500 0 0 1 1.400-1h6.600a1.500 1.500 0 0 1 1.400 1l1.800 4.500 2 1V17zM5.500 11.500h13M6 17v2M18 17v2M7.500 14.300h.01M16.500 14.300h.01",
+  bus: "M4 5.500h14.500A2.500 2.500 0 0 1 21 8v9H3V6.500a1 1 0 0 1 1-1zM3 11.500h18M9 5.500v6M15 5.500v6M7.500 19a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400zM16.500 19a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z",
+  boat: "M3.500 14h17l-2.500 5H6zM12 14V3.500L18.500 11H12M12 6.500 6.500 11H12",
+  walk: "M13 5.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM9 21l2.300-6L9.500 12.500 11 8l3 3 3 1M11 8 7.500 9.500 7 13M12 15l3 2.500 1 3.500",
+};
+let nextBy = "plane";
+function renderBy() {
+  $("#by").replaceChildren(...Object.entries(MODE_NAMES).map(([v, l]) => {
+    const b = el("button", { title: l, ariaLabel: l, innerHTML: icon(MODE_ICONS[v]) }); b.append(el("span", { textContent: l }));
+    b.setAttribute("aria-pressed", v === nextBy); b.onclick = () => { nextBy = v; renderBy(); }; return b;
+  }));
+  $("#byAll").classList.toggle("hidden", trip.stops.length < 2 || trip.stops.slice(1).every((s) => (s.mode || "plane") === nextBy));
+}
+$("#byAll").onclick = () => { mine(); trip.stops.forEach((s) => (s.mode = nextBy)); changed(); toast(`Every leg is now by ${MODE_NAMES[nextBy].toLowerCase()}`.replace("by walk", "on foot")); };
 const flagImg = (cc) => { const i = el("img", { className: "flag", alt: "" }); if (flags[cc]) i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(flags[cc]); return i; };
 const dist = (a, b) => { const k = kmBetween(vec(a.lon, a.lat), vec(b.lon, b.lat)); return trip.opts.units === "mi" ? `${Math.round(k * 0.621371).toLocaleString()} mi` : `${Math.round(k).toLocaleString()} km`; };
 let drag = null;
@@ -145,8 +164,11 @@ function renderStops() {
     const leg = el("div", { className: "leg" });
     if (i) {
       const sel = el("select", { ariaLabel: `How you got to ${s.name}` }, ...Object.entries(MODE_NAMES).map(([v, l]) => el("option", { value: v, textContent: l })));
-      sel.value = s.mode || "plane"; sel.onchange = () => { mine(); s.mode = sel.value; changed(); };
-      leg.append(sel, dist(trip.stops[i - 1], s));
+      sel.value = s.mode || "plane"; sel.onchange = () => { mine(); s.mode = sel.value; if (s === trip.stops.at(-1)) nextBy = s.mode; changed(); };
+      leg.append(el("span", { className: "how", innerHTML: icon(MODE_ICONS[sel.value] || MODE_ICONS.plane) }, sel), dist(trip.stops[i - 1], s));
+      const day = el("button", { className: "day" + (isDay(s.day) ? " on" : ""), textContent: dayText(trip.stops, s, trip.opts.days) || "+ Day" });
+      day.setAttribute("aria-label", isDay(s.day) ? `Day of this leg: ${day.textContent}. Change` : `Add the day you went to ${s.name}`);
+      day.onclick = () => askDay(s); leg.append(day);
     }
     const grip = el("span", { className: "grip", title: "Drag to rearrange" }); grip.onpointerdown = (e) => startDrag(e, li);
     const name = el("input", { type: "text", value: s.name, maxLength: 60, ariaLabel: "Name shown in the video" });
@@ -163,7 +185,20 @@ function renderStops() {
   const n = trip.stops.length, a = trip.stops[0], z = trip.stops[n - 1];
   $("#again").disabled = n < 2 || (a.lat === z.lat && a.lon === z.lon);
   $("#linkBtn").disabled = !n;
+  renderBy();
 }
+// The picker starts at the previous leg's day, so an old trip doesn't mean scrolling back through months each time
+let dayFor;
+function askDay(s) {
+  const i = trip.stops.indexOf(s), before = trip.stops.slice(1, i).findLast?.((x) => isDay(x.day)), after = trip.stops.slice(i + 1).find((x) => isDay(x.day));
+  dayFor = s; $("#dayLeg").textContent = `${trip.stops[i - 1].name} to ${s.name}`;
+  $("#dayIn").value = isDay(s.day) ? s.day : (before || after)?.day || today();
+  $("#dayClear").classList.toggle("hidden", !isDay(s.day)); $("#dayBox").showModal(); $("#daySet").focus();
+}
+const nudge = (n) => { $("#dayIn").value = shiftDay(isDay($("#dayIn").value) ? $("#dayIn").value : today(), n); };
+$("#dayLess").onclick = () => nudge(-1); $("#dayPlus").onclick = () => nudge(1);
+$("#daySet").onclick = () => { const d = $("#dayIn").value; if (!isDay(d)) return $("#dayIn").focus(); mine(); dayFor.day = d; $("#dayBox").close(); changed(); };
+$("#dayClear").onclick = () => { mine(); delete dayFor.day; $("#dayBox").close(); changed(); };
 async function shrink(file) { // photos are kept small so trips stay quick to save
   const url = URL.createObjectURL(file), im = new Image(); im.src = url;
   try { await im.decode(); } finally { URL.revokeObjectURL(url); }
@@ -198,16 +233,15 @@ const endDrag = (e) => {
 };
 document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
 
-const modeNow = () => { const l = trip.stops.at(-1); return trip.stops.length > 1 && l.mode !== "boat" ? l.mode : "plane"; };
 function add(p) {
   if (sample) { trip = newTrip([], trip.opts); mine(); } // adding to the example starts a fresh trip
-  trip.stops.push({ id: uid(), name: p.name, cc: p.cc, lat: p.lat, lon: p.lon, mode: modeNow() });
+  trip.stops.push({ id: uid(), name: p.name, cc: p.cc, lat: p.lat, lon: p.lon, mode: nextBy });
   changed();
   // show the new place straight away
   if (film.T) { stop(); t = Math.min(film.T.pts.at(-1).arrive + 0.15, film.T.total); dirty = true; paint(); }
 }
 $("#startOwn").onclick = () => { openTrip(newTrip([], trip.opts)); $("#q").focus(); };
-$("#again").onclick = () => { const { name, cc, lat, lon } = trip.stops[0]; mine(); trip.stops.push({ id: uid(), name, cc, lat, lon, mode: modeNow() }); changed(); };
+$("#again").onclick = () => { const { name, cc, lat, lon } = trip.stops[0]; mine(); trip.stops.push({ id: uid(), name, cc, lat, lon, mode: nextBy }); changed(); };
 $("#linkBtn").onclick = async () => { const url = toLink(trip); try { await navigator.clipboard.writeText(url); toast(trip.stops.some((s) => s.photo) ? "Link copied (photos aren't included)" : "Link copied"); } catch { prompt("Copy this link:", url); } };
 
 // search
@@ -282,6 +316,7 @@ function renderOptions() {
   choices("#o-style", "style", Object.entries(STYLES), sw((v) => SWATCH[v]));
   choices("#o-colors", "colors", [["confetti", "Confetti"], ["sunset", "Sunset"], ["ocean", "Ocean"], ["chalk", "Chalk"]], sw((v) => { const c = PALETTES[v].slice(0, 6); return `linear-gradient(90deg, ${c.map((x, i) => `${x} ${(i / c.length) * 100}% ${((i + 1) / c.length) * 100}%`).join()})`; }));
   choices("#o-speed", "speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]);
+  choices("#o-days", "days", [["date", "Dates"], ["count", "Day 1, 2, 3"]]);
   choices("#o-units", "units", [["km", "Kilometres"], ["mi", "Miles"]]);
   choices("#o-size", "size", [[720, "720p"], [1080, "1080p"], [2160, "4K"]]);
   choices("#o-fps", "fps", [[30, "30 fps"], [60, "60 fps"]]);

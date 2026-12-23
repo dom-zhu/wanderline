@@ -7,6 +7,7 @@ export const MODES = {
   plane: { bulge: 0.15, word: "flights" },
   train: { bulge: 0.05, word: "train rides" },
   car: { bulge: 0.05, word: "drives" },
+  bus: { bulge: 0.05, word: "bus rides" },
   boat: { bulge: 0.08, word: "crossings" },
   walk: { bulge: 0.03, word: "walks" },
 };

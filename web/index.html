@@ -43,6 +43,7 @@
         <input id="q" type="search" placeholder="Add a city, island, mountain…" aria-label="Add a place" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
         <ul id="hits" class="hidden"></ul>
       </div>
+      <div class="by"><div class="byhead"><span id="byText">Next place by</span><button id="byAll" class="link">Use for every leg</button></div><div id="by" class="seg" role="group" aria-labelledby="byText"></div></div>
       <ol id="stops"></ol>
       <div class="more">
         <button id="again" class="btn">Return to start</button>
@@ -57,6 +58,7 @@
       <fieldset><legend>Route colours</legend><div id="o-colors" class="swatches"></div></fieldset>
       <fieldset><legend>Speed</legend><div id="o-speed" class="seg"></div></fieldset>
       <fieldset><legend>Distances in</legend><div id="o-units" class="seg"></div></fieldset>
+      <fieldset><legend>Days shown as</legend><div id="o-days" class="seg"></div><p class="fine">Only appears for legs where you've added a day.</p></fieldset>
       <fieldset><legend>Show</legend><div id="o-show"></div></fieldset>
     </div>
 
@@ -74,6 +76,7 @@
 <dialog id="making"><h2 id="mkTitle">Making your video</h2><div class="bar"><div id="mkBar"></div></div><p id="mkText" class="fine"></p><button id="mkCancel" class="btn wide">Cancel</button></dialog>
 <dialog id="done"><h2>Your video is ready</h2><video id="result" controls playsinline loop muted></video><p id="doneText" class="fine"></p><button id="share" class="btn hot wide">Save or share</button><a id="download" class="btn wide">Download</a><button class="btn quiet wide" data-close>Close</button></dialog>
 <dialog id="list"><h2>Paste a list of places</h2><p class="fine">One per line, in order. Add a country if a name is common: "Dali, China".</p><textarea id="listText" rows="8" aria-label="Places, one per line"></textarea><p id="listMsg" class="fine warn"></p><button id="listGo" class="btn hot wide">Add these places</button><button class="btn quiet wide" data-close>Cancel</button></dialog>
+<dialog id="dayBox"><h2>When was this leg?</h2><p id="dayLeg" class="fine"></p><div class="dayrow"><button id="dayLess" class="btn" aria-label="One day earlier">−</button><input id="dayIn" type="date" aria-label="Day of this leg"><button id="dayPlus" class="btn" aria-label="One day later">+</button></div><button id="daySet" class="btn hot wide">Set day</button><button id="dayClear" class="btn wide">Remove day</button><button class="btn quiet wide" data-close>Cancel</button></dialog>
 <dialog id="trips"><h2>My trips</h2><ul id="tripList"></ul><p class="fine">Saved in this browser only. Use a trip link to move one to another device.</p><button id="newTrip" class="btn hot wide">New trip</button><button class="btn quiet wide" data-close>Close</button></dialog>
 <div id="toast" role="status"></div>
 <!--ASSETS-->
