@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10161a">
+<meta name="description" content="Turn the places you've been into an animated map video. Free, no sign-up, no watermark.">
+<title>Wanderline: travel map videos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff7a3d'/%3E%3Cpath d='M7 23c3-11 8 2 11-7 1-4 4-6 7-7' fill='none' stroke='%2310161a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="FONT_URL" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25c4-14 10 3 14-9 1.5-4.5 5-7 10-8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Wanderline</div>
+  <button id="tripsBtn" class="btn quiet">My trips</button>
+</header>
+<main>
+  <section id="player" aria-label="Preview">
+    <div id="stage"><canvas id="view"></canvas>
+      <div id="empty" class="note hidden">Add your first place to see it here.</div>
+      <div id="loading" class="note hidden" role="status"></div>
+      <button id="bigPlay" class="hidden" aria-label="Play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.85l10.7-6.5a1 1 0 0 0 0-1.7L9.5 4.65A1 1 0 0 0 8 5.5z"/></svg></button>
+    </div>
+    <div class="transport">
+      <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="i-play" fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.85l10.7-6.5a1 1 0 0 0 0-1.7L9.5 4.65A1 1 0 0 0 8 5.5z"/><path class="i-pause" fill="currentColor" d="M7 4.5h3.5v15H7zm6.5 0H17v15h-3.5z"/></svg></button>
+      <div class="scrub"><div id="ticks"></div><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in the video"></div>
+      <span id="time">0:00</span>
+      <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+    </div>
+  </section>
+
+  <section id="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-route" aria-controls="p-route" aria-selected="true">Route <span id="count"></span></button>
+      <button role="tab" id="t-look" aria-controls="p-look" aria-selected="false">Look</button>
+      <button role="tab" id="t-video" aria-controls="p-video" aria-selected="false">Video</button>
+    </div>
+
+    <div id="p-route" role="tabpanel" aria-labelledby="t-route">
+      <div id="sample" class="sample hidden"><span>This is an example trip.</span><button id="startOwn" class="btn hot">Start my own</button></div>
+      <div class="search">
+        <input id="q" type="search" placeholder="Add a city, island, mountain…" aria-label="Add a place" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <ul id="hits" class="hidden"></ul>
+      </div>
+      <ol id="stops"></ol>
+      <div class="more">
+        <button id="again" class="btn">Return to start</button>
+        <button id="listBtn" class="btn">Paste a list</button>
+        <button id="linkBtn" class="btn">Copy trip link</button>
+      </div>
+    </div>
+
+    <div id="p-look" role="tabpanel" aria-labelledby="t-look" class="hidden">
+      <label class="field"><span>Title</span><input id="o-title" type="text" maxlength="60" placeholder="Optional, e.g. Summer 2026" autocomplete="off"></label>
+      <fieldset><legend>Map</legend><div id="o-style" class="swatches"></div></fieldset>
+      <fieldset><legend>Route colours</legend><div id="o-colors" class="swatches"></div></fieldset>
+      <fieldset><legend>Speed</legend><div id="o-speed" class="seg"></div></fieldset>
+      <fieldset><legend>Distances in</legend><div id="o-units" class="seg"></div></fieldset>
+      <fieldset><legend>Show</legend><div id="o-show"></div></fieldset>
+    </div>
+
+    <div id="p-video" role="tabpanel" aria-labelledby="t-video" class="hidden">
+      <fieldset><legend>Shape</legend><div id="o-shape" class="seg shapes"></div></fieldset>
+      <fieldset><legend>Size</legend><div id="o-size" class="seg"></div></fieldset>
+      <fieldset><legend>Smoothness</legend><div id="o-fps" class="seg"></div></fieldset>
+      <button id="make" class="btn hot wide"></button>
+      <p class="fine">The video is made on this device and never uploaded. No watermark, no length limit.</p>
+    </div>
+    <footer>Imagery: <a href="https://earthobservatory.nasa.gov/features/BlueMarble" rel="noopener">NASA Blue Marble</a> and <a href="https://s2maps.eu" rel="noopener">Sentinel-2 cloudless</a> by EOX (contains modified Copernicus Sentinel data 2016). Places: <a href="https://www.geonames.org" rel="noopener">GeoNames</a>, © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.</footer>
+  </section>
+</main>
+
+<dialog id="making"><h2 id="mkTitle">Making your video</h2><div class="bar"><div id="mkBar"></div></div><p id="mkText" class="fine"></p><button id="mkCancel" class="btn wide">Cancel</button></dialog>
+<dialog id="done"><h2>Your video is ready</h2><video id="result" controls playsinline loop muted></video><p id="doneText" class="fine"></p><button id="share" class="btn hot wide">Save or share</button><a id="download" class="btn wide">Download</a><button class="btn quiet wide" data-close>Close</button></dialog>
+<dialog id="list"><h2>Paste a list of places</h2><p class="fine">One per line, in order. Add a country if a name is common: "Dali, China".</p><textarea id="listText" rows="8" aria-label="Places, one per line"></textarea><p id="listMsg" class="fine warn"></p><button id="listGo" class="btn hot wide">Add these places</button><button class="btn quiet wide" data-close>Cancel</button></dialog>
+<dialog id="trips"><h2>My trips</h2><ul id="tripList"></ul><p class="fine">Saved in this browser only. Use a trip link to move one to another device.</p><button id="newTrip" class="btn hot wide">New trip</button><button class="btn quiet wide" data-close>Close</button></dialog>
+<div id="toast" role="status"></div>
+<!--ASSETS-->
+</body>
+</html>

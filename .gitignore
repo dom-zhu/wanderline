@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+src/bundle/
+src/manifest.js
+*.log
