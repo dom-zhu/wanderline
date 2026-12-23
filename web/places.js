@@ -5,7 +5,13 @@
 import { kmBetween, vec } from "./geo.js";
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’'`.]/g, "").replace(/-/g, " ").trim();
 let cities = null;
-export const loadCities = (() => { let p; return () => (p ||= fetch(window.ASSETS.cities).then((r) => r.text()).then((txt) => {
+async function getList() { // a dropped connection shouldn't leave search broken until the page is reloaded
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(window.ASSETS.cities, i ? { cache: "reload" } : {}); if (!r.ok) throw new Error("HTTP " + r.status); return await r.text(); }
+    catch (e) { if (i === 3) throw e; await new Promise((ok) => setTimeout(ok, 600 * (i + 1))); }
+  }
+}
+export const loadCities = (() => { let p; return () => (p ||= getList().then((txt) => {
   cities = txt.trim().split("\n").map((l) => { const [name, cc, lat, lon, pop, area, alt, kind] = l.split("\t"); return { name, cc, lat: +lat, lon: +lon, pop: +pop, area, kind, key: plain(name), alt: alt ? alt.split("|") : null, akey: alt ? "|" + plain(alt) + "|" : "" }; });
 }).catch(() => { p = null; })); })();
 
